@@ -42,6 +42,7 @@ use PhanAn\Poddle\Values\EpisodeMetadata;
  * @property ?Folder $folder
  * @property ?bool $favorite Whether the song is liked by the current user (dynamically calculated)
  * @property ?Carbon $favorited_at When the current user favorited the song, if at all
+ * @property ?bool $hidden Whether the current user has hidden the song (dynamically calculated, Koel Plus only)
  * @property ?int $play_count The number of times the song has been played by the current user (dynamically calculated)
  * @property ?Carbon $last_played_at When the current user last played the song, if at all (dynamically calculated)
  * @property ?string $mbid The MusicBrainz recording ID
@@ -75,6 +76,7 @@ use PhanAn\Poddle\Values\EpisodeMetadata;
  * @property string $path
  * @property ?string $path_hash
  * @property string $title
+ * @property string $title_sort The title songs are sorted by: the file's title sort tag, or the title with a leading article moved to the end
  * @property-read SongStorageMetadata $storage_metadata
  * @property-read ?string $genre The string representation of the genres associated with the song. Readonly.
  *                               To set the genres, use the `syncGenres` method.
@@ -130,6 +132,7 @@ class Song extends Model implements AuditableContract, Favoriteable, Rateable
             'need_to_be_trimmed' => 'boolean',
             'need_metatag_update' => 'boolean',
             'favorited_at' => 'datetime',
+            'hidden' => 'boolean',
             'last_played_at' => 'datetime',
         ];
     }

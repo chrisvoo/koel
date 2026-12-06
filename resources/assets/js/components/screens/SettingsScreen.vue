@@ -3,16 +3,19 @@
     <template #header>
       <ScreenHeader>
         <span class="font-thin">Settings</span>
-        <span class="separator" aria-hidden="true" />
-        <span class="sr-only">/</span>
-        <span>{{ currentSection.label }}</span>
+        <template v-if="currentSection">
+          <span class="separator" aria-hidden="true" />
+          <span class="sr-only">/</span>
+          <span>{{ currentSection.label }}</span>
+        </template>
       </ScreenHeader>
     </template>
 
-    <div class="flex flex-col md:flex-row flex-1 min-h-0">
+    <div v-if="currentSection" class="flex flex-col md:flex-row flex-1 min-h-0">
       <SettingsSectionNav
-        :model-value="currentSectionId"
+        :model-value="currentSection.id"
         :panel-id="panelId"
+        :section-groups
         :sections
         class="flex-none"
         @update:model-value="openSection"
@@ -35,6 +38,7 @@
 <script lang="ts" setup>
 import {
   BadgeCheckIcon,
+  EyeOffIcon,
   CloudOffIcon,
   PaletteIcon,
   PlugIcon,
@@ -79,8 +83,13 @@ export interface SettingsTab {
 
 export type ProfileTab = Omit<SettingsTab, 'props'>
 
+export interface SettingsSectionGroup {
+  id: 'account' | 'server'
+  label: string
+}
+
 export interface SettingsSection extends SettingsTab {
-  group: 'Account' | 'Server'
+  group: SettingsSectionGroup['id']
 }
 
 const ProfileSection = defineAsyncComponent(() => import('@/components/profile-preferences/ProfileSection.vue'))
@@ -90,6 +99,7 @@ const ThemePreferences = defineAsyncComponent(
 )
 const Integrations = defineAsyncComponent(() => import('@/components/profile-preferences/Integrations.vue'))
 const OfflineStorage = defineAsyncComponent(() => import('@/components/profile-preferences/OfflineStorage.vue'))
+const HiddenSongs = defineAsyncComponent(() => import('@/components/profile-preferences/HiddenSongs.vue'))
 const SubsonicCredentials = defineAsyncComponent(
   () => import('@/components/profile-preferences/SubsonicCredentials.vue'),
 )
@@ -108,6 +118,7 @@ const accountSections: ProfileTab[] = [
   { id: 'themes', label: 'Themes', icon: PaletteIcon, component: ThemePreferences },
   { id: 'integrations', label: 'Integrations', icon: PlugIcon, component: Integrations },
   { id: 'offline', label: 'Offline', icon: CloudOffIcon, component: OfflineStorage },
+  ...(isPlus.value ? [{ id: 'hidden-songs', label: 'Hidden Songs', icon: EyeOffIcon, component: HiddenSongs }] : []),
   { id: 'subsonic', label: 'Subsonic', icon: SubmarineIcon, component: SubsonicCredentials },
   { id: 'security', label: 'Security', icon: ShieldCheckIcon, component: SecuritySection },
   { id: 'qr', label: 'QR Login', icon: QrCodeIcon, component: QRLogin },
@@ -149,26 +160,35 @@ const getServerSections = (): SettingsTab[] =>
     ...getInstallSettingSections(),
   ])
 
-const sections: SettingsSection[] = [
-  ...accountSections.map(section => ({ ...section, group: 'Account' as const })),
-  ...getServerSections().map(section => ({ ...section, group: 'Server' as const })),
+const sectionsInAllGroups: SettingsSection[] = [
+  ...accountSections.map(section => ({ ...section, group: 'account' as const })),
+  ...getServerSections().map(section => ({ ...section, group: 'server' as const })),
 ]
+
+const sectionGroups = applyFilters<SettingsSectionGroup[]>(Filter.SETTINGS_SECTION_GROUPS, [
+  { id: 'account', label: 'Account' },
+  { id: 'server', label: 'Server' },
+])
+
+const sections = sectionGroups.flatMap(group => sectionsInAllGroups.filter(section => section.group === group.id))
 
 const { getRouteParam, go, onScreenActivated, url } = useRouter()
 
 const isAvailableSection = (id: string | undefined): id is string => sections.some(section => section.id === id)
 
-const currentSectionId = ref(sections[0].id)
+const currentSectionId = ref(sections[0]?.id)
 
 const currentSection = computed(() => sections.find(section => section.id === currentSectionId.value) ?? sections[0])
 
-usePageTitle().useScreenTitle('Settings', () => `Settings / ${currentSection.value.label}`)
+usePageTitle().useScreenTitle('Settings', () =>
+  currentSection.value ? `Settings / ${currentSection.value.label}` : 'Settings',
+)
 
 const openSection = (id: string) => go(url('settings', { section: id }))
 
 onScreenActivated('Settings', () => {
   const requestedSectionId = getRouteParam('section')
-  currentSectionId.value = isAvailableSection(requestedSectionId) ? requestedSectionId : sections[0].id
+  currentSectionId.value = isAvailableSection(requestedSectionId) ? requestedSectionId : sections[0]?.id
 })
 </script>
 

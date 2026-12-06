@@ -1,5 +1,5 @@
 <template>
-  <form class="max-w-[540px]" @submit.prevent="handleSubmit" @keydown.esc="maybeClose">
+  <form name="edit-song" class="max-w-[540px]" @submit.prevent="handleSubmit" @keydown.esc="maybeClose">
     <header class="gap-4">
       <img :src="coverUrl" alt="" class="w-[84px] aspect-square object-cover object-center rounded-md" />
       <div class="flex-1 flex flex-col justify-center overflow-hidden">
@@ -13,7 +13,7 @@
       </div>
     </header>
 
-    <Tabs class="mt-4">
+    <Tabs class="flex-1 mt-4">
       <TabList v-if="editingOnlyOneSong">
         <TabButton
           id="editSongTabDetails"
@@ -43,7 +43,7 @@
         </TabButton>
       </TabList>
 
-      <TabPanelContainer>
+      <TabPanelContainer class="flex-1 flex flex-col">
         <TabPanel
           v-show="currentTab === 'details'"
           id="editSongPanelDetails"
@@ -141,10 +141,16 @@
           v-show="currentTab === 'lyrics'"
           id="editSongPanelLyrics"
           aria-labelledby="editSongTabLyrics"
+          class="flex-1 flex flex-col gap-3"
         >
-          <FormRow>
-            <TextArea v-model="data.lyrics" v-koel-focus data-testid="lyrics-input" name="lyrics" />
-          </FormRow>
+          <LyricsSearchLinks :artist="data.artist_name ?? ''" :title="data.title ?? ''" />
+          <TextArea
+            v-model="data.lyrics"
+            v-koel-focus
+            class="grow shrink-0 min-h-48"
+            data-testid="lyrics-input"
+            name="lyrics"
+          />
         </TabPanel>
 
         <TabPanel
@@ -194,6 +200,7 @@ import TabList from '@/components/ui/tabs/TabList.vue'
 import TabButton from '@/components/ui/tabs/TabButton.vue'
 import TabPanel from '@/components/ui/tabs/TabPanel.vue'
 import TabPanelContainer from '@/components/ui/tabs/TabPanelContainer.vue'
+import LyricsSearchLinks from '@/components/playable/LyricsSearchLinks.vue'
 
 const props = withDefaults(defineProps<{ songs: Song[]; initialTab?: EditSongFormTabName }>(), {
   initialTab: 'details',

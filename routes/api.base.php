@@ -1,6 +1,5 @@
 <?php
 
-use App\Facades\YouTube;
 use App\Helpers\Uuid;
 use App\Http\Controllers\API\ActivateLicenseController;
 use App\Http\Controllers\API\AiController;
@@ -39,6 +38,7 @@ use App\Http\Controllers\API\FetchAlbumInformationController;
 use App\Http\Controllers\API\FetchAlbumThumbnailController;
 use App\Http\Controllers\API\FetchDemoCreditsController;
 use App\Http\Controllers\API\FetchFavoriteSongsController;
+use App\Http\Controllers\API\FetchHiddenSongsController;
 use App\Http\Controllers\API\FetchInitialDataController;
 use App\Http\Controllers\API\FetchLibraryStatisticsController;
 use App\Http\Controllers\API\FetchListeningStatisticsController;
@@ -57,6 +57,7 @@ use App\Http\Controllers\API\ForgotPasswordController;
 use App\Http\Controllers\API\GenreController;
 use App\Http\Controllers\API\GetLastfmAuthorizationUrlController;
 use App\Http\Controllers\API\GetOneTimeTokenController;
+use App\Http\Controllers\API\HideSongsController;
 use App\Http\Controllers\API\LambdaSongController as S3SongController;
 use App\Http\Controllers\API\LikeMultipleSongsController;
 use App\Http\Controllers\API\ListenBrainzTokenController;
@@ -96,11 +97,13 @@ use App\Http\Controllers\API\SetLastfmSessionKeyController;
 use App\Http\Controllers\API\Settings\UpdateAiSettingsController;
 use App\Http\Controllers\API\Settings\UpdateBrandingController;
 use App\Http\Controllers\API\Settings\UpdateMediaPathController;
+use App\Http\Controllers\API\Settings\UpdateYouTubeSettingsController;
 use App\Http\Controllers\API\SongController;
 use App\Http\Controllers\API\SongSearchController;
 use App\Http\Controllers\API\SystemStatsController;
 use App\Http\Controllers\API\ThemeController;
 use App\Http\Controllers\API\ToggleLikeSongController;
+use App\Http\Controllers\API\UnhideSongsController;
 use App\Http\Controllers\API\UnlikeMultipleSongsController;
 use App\Http\Controllers\API\UpdatePlaybackStatusController;
 use App\Http\Controllers\API\UpdateUserPreferenceController;
@@ -173,6 +176,7 @@ Route::prefix('api')
             Route::put('settings/media-path', UpdateMediaPathController::class);
             Route::put('settings/branding', UpdateBrandingController::class);
             Route::put('settings/ai', UpdateAiSettingsController::class);
+            Route::put('settings/youtube', UpdateYouTubeSettingsController::class);
 
             Route::get('albums/random', FetchRandomAlbumsController::class);
             Route::apiResource('albums', AlbumController::class);
@@ -237,6 +241,9 @@ Route::prefix('api')
             Route::get('songs/recently-played', FetchRecentlyPlayedSongController::class);
             Route::get('songs/favorite', FetchFavoriteSongsController::class); // @deprecated
             Route::get('songs/favorites', FetchFavoriteSongsController::class);
+            Route::get('songs/hidden', FetchHiddenSongsController::class);
+            Route::post('songs/hide', HideSongsController::class);
+            Route::post('songs/unhide', UnhideSongsController::class);
 
             Route::put('songs/{song}/rating', RateSongController::class)->where(['song' => Uuid::REGEX]);
             Route::put('albums/{album}/rating', RateAlbumController::class);
@@ -301,10 +308,7 @@ Route::prefix('api')
             Route::post('listenbrainz/token', [ListenBrainzTokenController::class, 'store']);
             Route::delete('listenbrainz/token', [ListenBrainzTokenController::class, 'destroy']);
 
-            // YouTube-related routes
-            if (YouTube::enabled()) {
-                Route::get('youtube/search/song/{song}', SearchYouTubeController::class);
-            }
+            Route::get('youtube/search/song/{song}', SearchYouTubeController::class);
 
             // Media information routes
             Route::get('albums/{album}/information', FetchAlbumInformationController::class);
