@@ -246,6 +246,7 @@ class ScanInformation implements Arrayable
 
         return new self(
             title: html_entity_decode(self::stringifyMediaInfoValue($titleRaw) ?: pathinfo($path, PATHINFO_FILENAME)),
+            titleSort: null,
             albumName: html_entity_decode(
                 self::stringifyMediaInfoValue($mediainfo['album'] ?? '') ?: Album::UNKNOWN_NAME,
             ),
