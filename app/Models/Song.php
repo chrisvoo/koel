@@ -211,7 +211,7 @@ class Song extends Model implements AuditableContract, Favoriteable, Rateable
         $genreNames = is_array($genres) ? $genres : explode(',', $genres);
 
         $genreIds = collect($genreNames)
-            ->map(static fn ($g) => trim($g))
+            ->map(static fn ($g): string => trim($g))
             ->filter()
             ->unique()
             ->map(static fn (string $name) => Genre::get($name)->id);
@@ -232,7 +232,7 @@ class Song extends Model implements AuditableContract, Favoriteable, Rateable
     public function genreEqualsTo(string|array $genres): bool
     {
         $genreNames = collect(is_string($genres) ? explode(',', $genres) : $genres)
-            ->map(static fn ($g) => trim($g))
+            ->map(static fn ($g): string => trim($g))
             ->filter()
             ->unique()
             ->sort()
@@ -273,6 +273,6 @@ class Song extends Model implements AuditableContract, Favoriteable, Rateable
 
     public function __toString(): string
     {
-        return $this->id;
+        return (string) $this->id;
     }
 }

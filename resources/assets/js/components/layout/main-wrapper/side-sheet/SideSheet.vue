@@ -4,7 +4,7 @@
     class="fixed sm:relative top-0 w-screen md:w-auto flex flex-col md:flex-row-reverse z-2"
   >
     <header
-      class="controls flex md:flex-col justify-between items-center md:w-[64px] md:py-6 tw:px-0 bg-black/5 md:border-l border-solid md:border-l-k-fg-5 md:border-b-0 md:shadow-none z-2 w-screen flex-row border-b border-b-k-fg-5 border-l-0 shadow-xl py-0 px-6 h-k-header-height"
+      class="controls flex md:flex-col justify-between items-center md:w-[64px] md:py-6 bg-black/5 md:border-l border-solid md:border-l-k-fg-5 md:border-b-0 md:shadow-none z-2 w-screen flex-row border-b border-b-k-fg-5 border-l-0 shadow-xl py-0 px-6 h-k-header-height"
     >
       <div class="btn-group">
         <SideSheetButton class="md:hidden" @click.prevent="expandSidebar">
@@ -80,12 +80,14 @@
 <script lang="ts" setup>
 import isMobile from 'ismobilejs'
 import { faBars } from '@fortawesome/free-solid-svg-icons'
+import { useMediaQuery } from '@vueuse/core'
 import { computed, onMounted, ref, toRef, watch } from 'vue'
 import { albumStore } from '@/stores/albumStore'
 import { artistStore } from '@/stores/artistStore'
 import { preferenceStore } from '@/stores/preferenceStore'
 import { commonStore } from '@/stores/commonStore'
 import { useThirdPartyServices } from '@/composables/useThirdPartyServices'
+import { useRouter } from '@/composables/useRouter'
 import { eventBus } from '@/utils/eventBus'
 import { isSong } from '@/utils/typeGuards'
 import { defineAsyncComponent, requireInjection } from '@/utils/helpers'
@@ -183,6 +185,15 @@ watch(activeTab, tab => {
 
 const expandSidebar = () => eventBus.emit('TOGGLE_SIDEBAR')
 
+const coversScreen = useMediaQuery('(max-width: 768px)')
+const { onRouteChanged } = useRouter()
+
+onRouteChanged(() => {
+  if (coversScreen.value) {
+    activeTab.value = null
+  }
+})
+
 onMounted(() => {
   if (isMobile.any) {
     return
@@ -192,8 +203,8 @@ onMounted(() => {
 })
 </script>
 
-<style lang="postcss" scoped>
-@reference '@css/app.pcss';
+<style scoped>
+@reference '@css/app.css';
 
 .btn-group {
   @apply flex md:flex-col justify-between items-center gap-2;

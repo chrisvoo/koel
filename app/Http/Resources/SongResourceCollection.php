@@ -7,7 +7,7 @@ use Illuminate\Http\Resources\Json\ResourceCollection;
 
 class SongResourceCollection extends ResourceCollection
 {
-    protected ?User $user;
+    protected ?User $user = null;
 
     public function for(?User $user): static
     {
@@ -21,6 +21,8 @@ class SongResourceCollection extends ResourceCollection
     {
         $user = $this->user ?? auth()->user();
 
-        return $this->collection->map(static fn (SongResource $resource) => $resource->for($user))->toArray();
+        return $this->collection->map(
+            static fn (SongResource $resource): SongResource => $resource->for($user),
+        )->toArray();
     }
 }

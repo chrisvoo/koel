@@ -43,7 +43,7 @@ class ParallelScanStrategy
                     $onResult($result);
                 }
             },
-            onWorkerFailure: static function (?int $exitCode, string $errorOutput, bool $timedOut): void {
+            onWorkerFailure: static function (?int $exitCode, string $errorOutput, bool $timedOut): never {
                 $exitReason = trim($errorOutput) ?: 'Process exited with code ' . ($exitCode ?? 'unknown');
                 $msg = $timedOut
                     ? sprintf('Process produced no output for %d seconds', self::WORKER_IDLE_TIMEOUT_SECONDS)
@@ -58,9 +58,7 @@ class ParallelScanStrategy
     /** @return array<string> */
     private static function buildCommand(string $pathList, int $offset, int $limit, ScanConfiguration $config): array
     {
-        $command = [
-            PHP_BINARY,
-            base_path('artisan'),
+        $command = artisan_command([
             'koel:scan:chunk',
             $pathList,
             '--offset=' . $offset,
@@ -68,7 +66,7 @@ class ParallelScanStrategy
             '--owner=' . $config->owner->id,
             '--no-interaction',
             '--no-ansi',
-        ];
+        ]);
 
         if ($config->makePublic) {
             $command[] = '--public';

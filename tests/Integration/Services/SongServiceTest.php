@@ -7,6 +7,7 @@ use App\Facades\Dispatcher;
 use App\Jobs\DeleteSongFilesJob;
 use App\Jobs\DeleteTranscodeFilesJob;
 use App\Jobs\ExtractSongFolderStructureJob;
+use App\Jobs\GenerateAlbumSmallCoverJob;
 use App\Models\Album;
 use App\Models\Artist;
 use App\Models\Folder;
@@ -14,6 +15,7 @@ use App\Models\Genre;
 use App\Models\Setting;
 use App\Models\Song;
 use App\Models\Transcode;
+use App\Observers\AlbumObserver;
 use App\Services\AlbumService;
 use App\Services\LibrarySummaryService;
 use App\Services\Scanners\FileScanner;
@@ -21,6 +23,9 @@ use App\Services\SongService;
 use App\Values\Scanning\ScanConfiguration;
 use App\Values\Scanning\ScanInformation;
 use App\Values\Song\SongUpdateData;
+use Closure;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Mockery;
@@ -110,6 +115,38 @@ class SongServiceTest extends TestCase
         // The old album should have been removed
         self::assertCount(1, $result->removedAlbumIds);
         self::assertSame($album->id, $result->removedAlbumIds->first());
+    }
+
+    #[Test]
+    public function fillTheCoverOfTheAlbumAnEditMovesASongInto(): void
+    {
+        $song = Song::factory()->createOne();
+        $previousAlbum = $song->album;
+
+        $this
+            ->mock(AlbumService::class)
+            ->expects('fillMissingCoverFromEditedSong')
+            ->withArgs(
+                static fn (Album $album, Song $edited, Album $previous): bool => (
+                    $album->name === 'New Album'
+                    && $edited->is($song)
+                    && $previous->is($previousAlbum)
+                ),
+            );
+
+        app(SongService::class)->updateSongs([$song->id], SongUpdateData::make(albumName: 'New Album'));
+    }
+
+    #[Test]
+    public function leaveTheCoverAloneWhenAnEditKeepsTheAlbum(): void
+    {
+        $artist = Artist::factory()->createOne();
+        $album = Album::factory()->for($artist)->for($artist->user)->createOne();
+        $song = Song::factory()->for($album)->for($artist)->createOne();
+
+        $this->mock(AlbumService::class)->expects('fillMissingCoverFromEditedSong')->never();
+
+        app(SongService::class)->updateSongs([$song->id], SongUpdateData::make(title: 'New Title'));
     }
 
     #[Test]
@@ -471,6 +508,7 @@ class SongServiceTest extends TestCase
 
         $info = app(FileScanner::class)->scan(test_path('songs/full.mp3'));
         $song = $this->service->createOrUpdateSongFromScan($info, ScanConfiguration::make(owner: create_admin()));
+        self::assertInstanceOf(Song::class, $song);
 
         self::assertArraySubset(
             [
@@ -621,6 +659,43 @@ class SongServiceTest extends TestCase
     }
 
     #[Test]
+    public function createANewSongOnlyOnceWhenAnotherScanCreatesItWhileWaiting(): void
+    {
+        $owner = create_admin();
+        $info = app(FileScanner::class)->scan(test_path('songs/full.mp3'));
+        $songCreatedByTheOtherScan = null;
+
+        $lock = Mockery::mock(Lock::class);
+        $lock->expects('block')->andReturnUsing(static function (int $seconds, Closure $callback) use (
+            $info,
+            $owner,
+            &$songCreatedByTheOtherScan,
+        ) {
+            $songCreatedByTheOtherScan = Song::factory()->for($owner, 'owner')->createOne(['path' => $info->path]);
+
+            return $callback();
+        });
+        Cache::partialMock()->expects('lock')->andReturn($lock);
+
+        $song = $this->service->createOrUpdateSongFromScan($info, ScanConfiguration::make(owner: $owner));
+
+        self::assertTrue($songCreatedByTheOtherScan->is($song));
+        self::assertSame(1, Song::query()->where('path', $info->path)->count());
+    }
+
+    #[Test]
+    public function updateAKnownSongWithoutLocking(): void
+    {
+        Dispatcher::expects('dispatch')->with(ExtractSongFolderStructureJob::class);
+        $owner = create_admin();
+        $info = app(FileScanner::class)->scan(test_path('songs/full.mp3'));
+        Song::factory()->for($owner, 'owner')->createOne(['path' => $info->path, 'mtime' => 0]);
+        Cache::partialMock()->expects('lock')->never();
+
+        $this->service->createOrUpdateSongFromScan($info, ScanConfiguration::make(owner: $owner));
+    }
+
+    #[Test]
     public function creatingOrUpdatingFromScanSetsAlbumReleaseYearIfApplicable(): void
     {
         Dispatcher::expects('dispatch')->with(ExtractSongFolderStructureJob::class);
@@ -638,6 +713,30 @@ class SongServiceTest extends TestCase
         $this->service->createOrUpdateSongFromScan($info, ScanConfiguration::make(owner: $owner));
 
         self::assertSame(2015, $album->refresh()->year);
+    }
+
+    #[Test]
+    public function requestTheSmallCoverOfANewAlbumOnlyOnce(): void
+    {
+        $this->app->forgetInstance(AlbumObserver::class);
+        $owner = create_admin();
+        $artist = Artist::factory(['name' => 'Koel'])->for($owner)->create();
+        $albumWithoutYear = Album::factory()->for($owner)->for($artist);
+        $albumWithoutYear->createOne(['name' => 'Koel Testing Vol. 1', 'year' => null, 'cover' => '']);
+
+        $dispatchedJobs = [];
+        $recordJob = static function (object $job) use (&$dispatchedJobs): void {
+            $dispatchedJobs[] = $job;
+        };
+        Dispatcher::shouldReceive('dispatch')->andReturnUsing($recordJob);
+
+        $info = app(FileScanner::class)->scan(test_path('songs/full.mp3'));
+        $this->service->createOrUpdateSongFromScan($info, ScanConfiguration::make(owner: $owner));
+
+        self::assertCount(1, array_filter(
+            $dispatchedJobs,
+            static fn (object $job): bool => $job instanceof GenerateAlbumSmallCoverJob,
+        ));
     }
 
     #[Test]

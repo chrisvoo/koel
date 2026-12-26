@@ -238,8 +238,8 @@ useRouter().onScreenActivated('Home', async () => {
 })
 </script>
 
-<style lang="postcss" scoped>
-@reference '@css/app.pcss';
+<style scoped>
+@reference '@css/app.css';
 .home-sections {
   @apply min-w-0;
 

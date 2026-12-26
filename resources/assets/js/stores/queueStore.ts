@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
-import { debounce, differenceBy, unionBy } from 'lodash-es'
-import { arrayify, moveItemsInList } from '@/utils/helpers'
+import { debounce } from 'lodash-es'
+import { arrayify, differenceBy, moveItemsInList, unionBy } from '@/utils/helpers'
 import { http } from '@/services/http'
 import { lastWriteWins } from '@/utils/lastWriteWins'
 import { playableStore } from '@/stores/playableStore'
@@ -92,7 +92,8 @@ export const queueStore = {
     const current = this.current
 
     if (!current || !this.all.length) {
-      return this.queue(playables)
+      this.queue(playables)
+      return
     }
 
     const playablesToMove = playables.filter(({ id }) => id !== current.id)

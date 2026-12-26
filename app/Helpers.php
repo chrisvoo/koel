@@ -180,7 +180,7 @@ function simple_hash(?string $string): string
 
 function is_image(string $path): bool
 {
-    return rescue(static fn () => (bool) exif_imagetype($path)) ?? false;
+    return rescue(static fn (): bool => (bool) exif_imagetype($path)) ?? false;
 }
 
 /**
@@ -237,6 +237,30 @@ function find_ffmpeg_path(): ?string
     }
 
     return null;
+}
+
+/**
+ * @param array<string> $arguments
+ *
+ * @return array<string>
+ */
+function artisan_command(array $arguments, string $phpBinary = PHP_BINARY): array
+{
+    $runsAsFrankenPhp = Str::startsWith(basename($phpBinary), 'frankenphp');
+
+    return [
+        $phpBinary,
+        ...($runsAsFrankenPhp ? ['php-cli'] : []),
+        base_path('artisan'),
+        ...$arguments,
+    ];
+}
+
+function web_url(?string $url): ?string
+{
+    $isWebUrl = Str::startsWith(Str::lower(trim((string) $url)), ['http://', 'https://']);
+
+    return $isWebUrl ? $url : null;
 }
 
 function koel_build_id(): ?string

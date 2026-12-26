@@ -42,6 +42,7 @@ class PlaylistService
                 'name' => $data->name,
                 'description' => $data->description,
                 'rules' => $data->ruleGroups,
+                ...$data->smartPlaylistSelectionAttributes(),
                 'cover' => $cover,
             ]);
 
@@ -79,6 +80,7 @@ class PlaylistService
             'name' => $dto->name,
             'description' => $dto->description,
             'rules' => $dto->ruleGroups,
+            ...$dto->smartPlaylistSelectionAttributes(),
         ], 'cover');
 
         $playlist->update($data);
@@ -126,7 +128,7 @@ class PlaylistService
         Collection|Playable|array $playables,
         User $user,
     ): EloquentCollection {
-        return DB::transaction(function () use ($playlist, $playables, $user) {
+        return DB::transaction(function () use ($playlist, $playables, $user): EloquentCollection {
             $playables = Collection::wrap($playables);
             $playableIds = $playables->pluck('id')->all();
 
@@ -197,7 +199,11 @@ class PlaylistService
     public function isPlaylistCollaborative(Playlist $playlist): bool
     {
         return once(
-            static fn () => !$playlist->is_smart && LicenseFacade::isPlus() && $playlist->collaborators->isNotEmpty(),
+            static fn (): bool => (
+                !$playlist->is_smart
+                && LicenseFacade::isPlus()
+                && $playlist->collaborators->isNotEmpty()
+            ),
         );
     }
 

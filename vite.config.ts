@@ -1,6 +1,7 @@
 /// <reference types="vite-plus/test" />
 import { defineConfig } from 'vite-plus'
 import type { Plugin } from 'vite-plus'
+import { configDefaults } from 'vite-plus/test/config'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import laravel from 'laravel-vite-plugin'
@@ -22,7 +23,7 @@ const writeBuildId = (): Plugin => ({
 export default defineConfig({
   staged: {
     '**/*.php': ['composer cs'],
-    'resources/assets/**/*.{js,ts,css,pcss,vue}': ['vp check --fix'],
+    'resources/assets/**/*.{js,ts,css,vue}': ['vp check --fix'],
   },
   fmt: {
     semi: false,
@@ -85,29 +86,50 @@ export default defineConfig({
             refresh: true,
           }),
           writeBuildId(),
-          visualizer({
-            filename: 'stats.html',
-          }),
+          ...(process.env.ANALYZE_BUNDLE === '1' ? [visualizer({ filename: 'stats.html' })] : []),
         ]),
   ],
+  css: {
+    transformer: 'lightningcss',
+  },
   build: {
     cssMinify: 'esbuild',
     assetsInlineLimit: 0,
+    rolldownOptions: {
+      experimental: {
+        lazyBarrel: true,
+      },
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'vendor', test: /[\\/]node_modules[\\/]/, tags: ['$initial'] }],
+        },
+      },
+    },
   },
   resolve: {
     alias: {
       '@': resolve(projectRoot, './resources/assets/js'),
+      '@css': resolve(projectRoot, './resources/assets/css'),
       '@modules': resolve(projectRoot, './node_modules'),
       lodash: 'lodash-es',
     },
   },
   test: {
+    dir: 'resources/assets/js',
     environment: 'jsdom',
+    alias: [{ find: /^@faker-js\/faker$/, replacement: '@faker-js/faker/locale/en' }],
     pool: 'vmThreads',
     vmMemoryLimit: '300MB',
     setupFiles: resolve(projectRoot, './resources/assets/js/__tests__/setup.ts'),
+    deps: {
+      optimizer: {
+        client: { enabled: true, include: ['lodash-es'] },
+      },
+    },
+    forceRerunTriggers: [...configDefaults.forceRerunTriggers, '**/pnpm-lock.yaml', '**/pnpm-workspace.yaml'],
     server: {
       deps: {
+        inline: ['factoria'],
         cacheDir: resolve(projectRoot, 'node_modules/.vitest'),
       },
     },

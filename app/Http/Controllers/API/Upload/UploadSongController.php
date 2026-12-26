@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\API\Upload;
 
 use App\Attributes\DisabledInDemo;
+use App\Exceptions\MediaFolderUnavailableException;
 use App\Exceptions\MediaPathNotSetException;
 use App\Facades\Dispatcher;
 use App\Helpers\Ulid;
@@ -43,6 +44,8 @@ class UploadSongController extends Controller
             $dispatchedResult = Dispatcher::dispatch(new HandleSongUploadJob($file->getRealPath(), $user));
         } catch (MediaPathNotSetException $e) {
             abort(Response::HTTP_FORBIDDEN, $e->getMessage());
+        } catch (MediaFolderUnavailableException) {
+            abort(Response::HTTP_FORBIDDEN, MediaFolderUnavailableException::PUBLIC_MESSAGE);
         }
 
         if (!$dispatchedResult instanceof Song) {

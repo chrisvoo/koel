@@ -1,6 +1,5 @@
-import { differenceBy, orderBy, pick } from 'lodash-es'
 import { reactive } from 'vue'
-import { arrayify, moveItemsInList } from '@/utils/helpers'
+import { arrayify, differenceBy, moveItemsInList, pick } from '@/utils/helpers'
 import { logger } from '@/utils/logger'
 import { uuid } from '@/utils/crypto'
 import { http } from '@/services/http'
@@ -18,12 +17,16 @@ interface CreatePlaylistRequestData {
   folder_id: PlaylistFolder['id'] | null
   folder_name?: string | null
   rules?: SmartPlaylistRuleGroup[]
+  limit?: SmartPlaylistLimit | null
+  order?: SmartPlaylistOrder | null
 }
 
 export type CreatePlaylistData = Pick<Playlist, 'name' | 'description' | 'folder_id' | 'cover'> & {
   folder_name?: string | null
   songs?: Playable['id'][]
   rules?: SmartPlaylistRuleGroup[]
+  limit?: SmartPlaylistLimit | null
+  order?: SmartPlaylistOrder | null
 }
 
 export interface UpdatePlaylistData {
@@ -33,6 +36,8 @@ export interface UpdatePlaylistData {
   folder_name?: string | null
   cover?: string | null
   rules?: SmartPlaylistRuleGroup[]
+  limit?: SmartPlaylistLimit | null
+  order?: SmartPlaylistOrder | null
 }
 
 export const playlistStore = {
@@ -84,7 +89,7 @@ export const playlistStore = {
 
   async store(data: CreatePlaylistData, songs: Playable[] = []) {
     const requestData: CreatePlaylistRequestData = {
-      ...pick(data, 'name', 'description', 'folder_id', 'folder_name', 'cover'),
+      ...pick(data, 'name', 'description', 'folder_id', 'folder_name', 'cover', 'limit', 'order'),
       songs: songs.map(song => song.id),
     }
 
@@ -195,7 +200,11 @@ export const playlistStore = {
   },
 
   sort: (playlists: Playlist[]) => {
-    return orderBy(playlists, ['is_smart', 'name'], ['desc', 'asc'])
+    return [...playlists].sort(
+      (playlist, other) =>
+        Number(other.is_smart) - Number(playlist.is_smart) ||
+        (playlist.name < other.name ? -1 : playlist.name > other.name ? 1 : 0),
+    )
   },
 
   moveItemsInPlaylist: async (

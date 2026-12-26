@@ -28,7 +28,7 @@ class FavoriteService
                 ->favorites()
                 ->create([
                     'user_id' => $user->id,
-                    'position' => $this->getNextPosition($user),
+                    'position' => self::getNextPosition($user),
                 ])
             : null;
 
@@ -46,7 +46,7 @@ class FavoriteService
      */
     public function batchFavorite(Collection $entities, User $user): void
     {
-        $position = $this->getNextPosition($user);
+        $position = self::getNextPosition($user);
         $favorites = [];
 
         foreach ($entities as $entity) {
@@ -69,7 +69,7 @@ class FavoriteService
             }
         });
 
-        $songs = $entities->filter(static fn (Model $entity) => $entity instanceof Song);
+        $songs = $entities->filter(static fn (Model $entity): bool => $entity instanceof Song);
 
         if ($songs->isNotEmpty()) {
             event(new MultipleSongsLiked($songs, $user));
@@ -95,7 +95,7 @@ class FavoriteService
             }
         });
 
-        $songs = $entities->filter(static fn (Model $entity) => $entity instanceof Song);
+        $songs = $entities->filter(static fn (Model $entity): bool => $entity instanceof Song);
 
         if ($songs->isNotEmpty()) {
             event(new MultipleSongsUnliked($songs, $user));
@@ -130,6 +130,11 @@ class FavoriteService
                     ->update(['position' => $position++]);
             }
         });
+    }
+
+    public function deleteFavoritesByUser(User $user): void
+    {
+        Favorite::query()->where('user_id', $user->id)->delete();
     }
 
     /**

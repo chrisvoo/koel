@@ -14,7 +14,7 @@ class TwoFactorAuthenticator
 {
     private const int RECOVERY_CODE_COUNT = 8;
 
-    private Totp $totp;
+    private readonly Totp $totp;
 
     public function __construct(
         private readonly RecoveryCodeFactory $recoveryCodeFactory,
@@ -47,7 +47,7 @@ class TwoFactorAuthenticator
     /** @return list<string> */
     public function regenerateRecoveryCodes(User $user): array
     {
-        return tap($this->generateRecoveryCodes(), static function (array $codes) use ($user) {
+        return tap($this->generateRecoveryCodes(), static function (array $codes) use ($user): void {
             $user->two_factor_recovery_codes = $codes;
             $user->save();
         });

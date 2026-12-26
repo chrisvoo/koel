@@ -27,6 +27,7 @@ use App\Values\Transcoding\TranscodeFileInfo;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
 
@@ -35,6 +36,8 @@ use Illuminate\Support\LazyCollection;
 class SongService
 {
     private const int DELETION_BATCH_SIZE = 500;
+    private const int NEW_SONG_LOCK_SECONDS = 60;
+    private const int NEW_SONG_LOCK_WAIT_SECONDS = 30;
 
     public function __construct(
         private readonly SongRepository $songRepository,
@@ -72,6 +75,7 @@ class SongService
                     $data,
                     $result,
                     $noTrackUpdate,
+                    $multiSong,
                     $affectedAlbums,
                     $affectedArtists,
                 ): void {
@@ -91,7 +95,7 @@ class SongService
                         $affectedArtists->push($song->album_artist);
                     }
 
-                    $result->addSong($this->updateSong($song, clone $data)); // @phpstan-ignore-line
+                    $result->addSong($this->updateSong($song, clone $data, $multiSong)); // @phpstan-ignore-line
 
                     if ($noTrackUpdate) {
                         $data->track = null;
@@ -119,7 +123,7 @@ class SongService
     }
 
     // @mago-ignore lint:halstead
-    private function updateSong(Song $song, SongUpdateData $data): Song
+    private function updateSong(Song $song, SongUpdateData $data, bool $multiSong): Song
     {
         // For non-nullable fields, if the provided data is empty, use the existing value
         $data->albumName = $data->albumName ?: $song->album->name;
@@ -143,10 +147,14 @@ class SongService
         $data->track ??= $song->track;
         $data->disc ??= $song->disc;
         $data->genre ??= $song->genre;
-        $data->year ??= $song->year;
         $data->needToBeTrimmed ??= $song->need_to_be_trimmed;
         $data->needMetatagUpdate ??= $song->need_metatag_update;
 
+        if ($multiSong) {
+            $data->year ??= $song->year;
+        }
+
+        $previousAlbum = $song->album;
         $albumArtist = Artist::getOrCreate($song->album_artist->user, $data->albumArtistName);
         $artist = Artist::getOrCreate($song->artist->user, $data->artistName);
         $album = Album::getOrCreate($albumArtist, $data->albumName);
@@ -169,6 +177,10 @@ class SongService
         $song->need_metatag_update = $data->needMetatagUpdate;
 
         $song->push();
+
+        if (!$album->is($previousAlbum)) {
+            $this->albumService->fillMissingCoverFromEditedSong($album, $song, $previousAlbum);
+        }
 
         if (!$song->genreEqualsTo($data->genre)) {
             $song->syncGenres($data->genre);
@@ -291,6 +303,22 @@ class SongService
     {
         $song = $this->songRepository->findOneByPath($info->path);
 
+        if ($song) {
+            return $this->syncSongWithScan($song, $info, $config);
+        }
+
+        return Cache::lock(
+            cache_key('creating song at path', $info->path),
+            self::NEW_SONG_LOCK_SECONDS,
+        )->block(self::NEW_SONG_LOCK_WAIT_SECONDS, fn (): Song => $this->syncSongWithScan(
+            $this->songRepository->findOneByPath($info->path),
+            $info,
+            $config,
+        ));
+    }
+
+    private function syncSongWithScan(?Song $song, ScanInformation $info, ScanConfiguration $config): Song
+    {
         $isFileNew = !$song;
         $isFileModified = $song && $song->isFileModified($info->mTime);
         $isFileNewOrModified = $isFileNew || $isFileModified;
@@ -365,7 +393,7 @@ class SongService
         }
 
         if (!$album->year && $song->year) {
-            $album->update(['year' => $song->year]);
+            $album->updateQuietly(['year' => $song->year]);
         }
 
         if ($config->extractFolderStructure && !$song->folder_id) {
@@ -385,7 +413,7 @@ class SongService
         $coverData = Arr::get($data, 'cover.data');
 
         if ($coverData) {
-            rescue(fn () => $this->albumService->storeAlbumCover($album, $coverData), report: true);
+            rescue(fn (): ?string => $this->albumService->storeAlbumCover($album, $coverData), report: true);
         } else {
             $this->albumService->trySetAlbumCoverFromDirectory($album, dirname($data['path']));
         }
@@ -449,7 +477,7 @@ class SongService
 
         return $this->cache->remember(
             key: cache_key(__METHOD__, $user->id, $name),
-            callback: static fn () => Artist::getOrCreate($user, $name),
+            callback: static fn (): Artist => Artist::getOrCreate($user, $name),
         );
     }
 
@@ -459,7 +487,7 @@ class SongService
 
         return $this->cache->remember(
             key: cache_key(__METHOD__, $artist->id, $name),
-            callback: static fn () => Album::getOrCreate($artist, $name),
+            callback: static fn (): Album => Album::getOrCreate($artist, $name),
         );
     }
 }

@@ -5,7 +5,7 @@
     </header>
 
     <main class="flex flex-col">
-      <SmartPlaylistFormTabs v-model:rule-groups="ruleGroups">
+      <SmartPlaylistFormTabs v-model:rule-groups="ruleGroups" v-model:limit="data.limit" v-model:order="data.order">
         <PlaylistDetailsFields
           class="flex-1"
           v-model:name="data.name"
@@ -56,6 +56,8 @@ const { data, loading, handleSubmit, maybeClose } = useForm<CreatePlaylistData>(
     folder_id: targetFolder?.id || null,
     folder_name: null,
     cover: null,
+    limit: null,
+    order: null,
   },
   isPristine: (original, current) => isEqual(original, current) && isEqual(ruleGroups.value, initialRuleGroups),
   toast: {
@@ -75,7 +77,7 @@ const { data, loading, handleSubmit, maybeClose } = useForm<CreatePlaylistData>(
 })
 </script>
 
-<style lang="postcss" scoped>
+<style scoped>
 form {
   max-height: calc(100vh - 4rem);
 }

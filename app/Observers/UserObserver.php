@@ -4,6 +4,8 @@ namespace App\Observers;
 
 use App\Helpers\Uuid;
 use App\Models\User;
+use App\Services\EmailChangeService;
+use App\Services\FavoriteService;
 use App\Services\Image\ModelImageObserver;
 use App\Services\LibraryManager;
 use App\Services\Playlist\PlaylistService;
@@ -14,7 +16,7 @@ use App\Services\Subsonic\AuthenticationService as SubsonicAuthenticationService
 
 class UserObserver
 {
-    private ModelImageObserver $avatarObserver;
+    private readonly ModelImageObserver $avatarObserver;
 
     public function __construct(
         private readonly SubsonicAuthenticationService $subsonicAuth,
@@ -23,6 +25,8 @@ class UserObserver
         private readonly PlaylistService $playlistService,
         private readonly RadioService $radioService,
         private readonly PodcastService $podcastService,
+        private readonly FavoriteService $favoriteService,
+        private readonly EmailChangeService $emailChangeService,
     ) {
         $this->avatarObserver = ModelImageObserver::make('avatar');
     }
@@ -41,6 +45,13 @@ class UserObserver
         $this->avatarObserver->onModelUpdating($user);
     }
 
+    public function updated(User $user): void
+    {
+        if ($user->wasChanged('password')) {
+            $this->emailChangeService->cancelPendingChange($user);
+        }
+    }
+
     public function deleting(User $user): void
     {
         $this->libraryManager->handOverScannedLibraryOfUser($user);
@@ -48,6 +59,7 @@ class UserObserver
         $this->playlistService->deletePlaylistsByUser($user);
         $this->radioService->deleteRadioStationsByUser($user);
         $this->podcastService->unsubscribeUserFromAllPodcasts($user);
+        $this->favoriteService->deleteFavoritesByUser($user);
     }
 
     public function deleted(User $user): void

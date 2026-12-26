@@ -48,7 +48,7 @@ class Folder extends Model
 
     public function parent(): BelongsTo
     {
-        return $this->belongsTo(__CLASS__);
+        return $this->belongsTo(self::class);
     }
 
     public function uploader(): BelongsTo
@@ -58,7 +58,7 @@ class Folder extends Model
 
     public function subfolders(): HasMany
     {
-        return $this->hasMany(__CLASS__, 'parent_id')->orderBy('path');
+        return $this->hasMany(self::class, 'parent_id')->orderBy('path');
     }
 
     public function browsableBy(User $user): bool
@@ -76,13 +76,13 @@ class Folder extends Model
         // An uploads folder has a format of __KOEL_UPLOADS_$<id>__ and is a child of the root folder
         // (i.e., it has no parent).
         return Attribute::get(
-            fn () => !$this->parent_id && preg_match('/^__KOEL_UPLOADS_\$\d+__$/', $this->name) === 1,
+            fn (): bool => !$this->parent_id && preg_match('/^__KOEL_UPLOADS_\$\d+__$/', $this->name) === 1,
         );
     }
 
     protected function uploaderId(): Attribute
     {
-        return Attribute::get(function () {
+        return Attribute::get(function (): ?int {
             if (!$this->is_uploads_folder) {
                 return null;
             }

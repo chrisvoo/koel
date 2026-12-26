@@ -14,7 +14,7 @@
     ref="button"
     :data-variant="variant"
     :data-size="size"
-    class="text-base text-white border border-transparent bg-k-primary px-3.5 py-2 rounded-md cursor-pointer"
+    class="inline-block text-base text-white border border-transparent bg-k-primary px-3.5 py-2 rounded-md cursor-pointer"
   >
     <slot>Click me</slot>
   </a>
@@ -37,8 +37,8 @@ defineExpose({
 })
 </script>
 
-<style lang="postcss" scoped>
-@reference '@css/app.pcss';
+<style scoped>
+@reference '@css/app.css';
 
 /**
  * Except for the `highlight` variant, button text colors are independent from the theme.

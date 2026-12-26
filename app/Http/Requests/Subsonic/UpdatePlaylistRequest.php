@@ -40,7 +40,7 @@ class UpdatePlaylistRequest extends Request
     protected function passedValidation(): void
     {
         $this->merge([
-            'songIndexToRemove' => array_map('intval', Arr::wrap($this->input('songIndexToRemove'))),
+            'songIndexToRemove' => array_map(intval(...), Arr::wrap($this->input('songIndexToRemove'))),
         ]);
     }
 
@@ -49,7 +49,7 @@ class UpdatePlaylistRequest extends Request
     {
         return array_filter(
             ['name' => $this->name, 'description' => $this->comment],
-            static fn ($value) => $value !== null,
+            static fn ($value): bool => $value !== null,
         );
     }
 }
