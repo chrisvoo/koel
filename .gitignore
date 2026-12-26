@@ -94,3 +94,6 @@ public/sandbox
 public/storage
 build/
 .vitest/
+
+# AI
+.mcp.json
